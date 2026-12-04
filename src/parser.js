@@ -221,7 +221,7 @@ var PER_MICROLITRE = /\/\s*(?:µ|μ|u)l\b|\/\s*mm3|\/\s*mm³/i;
 
 function norm(s) {
   var t = s.toLowerCase()
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
     .replace(/l·l/g, 'll')
     .replace(/[^a-z0-9%]+/g, ' ')
     .replace(/\s+/g, ' ').trim();

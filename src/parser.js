@@ -834,4 +834,19 @@ function render(parsed, opts) {
   return out.join('\n\n');
 }
 
-if (typeof module !== 'undefined') module.exports = { parse: parse, fmtUnit: fmtUnit, render: render, TESTS: TESTS, GROUPS: GROUPS };
+// Filtro de privacidad del formulario de reporte: si el texto parece un identificador de paciente, no se envía.
+// Fechas: día 1-31 y mes 1-12 con el MISMO separador dos veces (04/12/2026, 4-12-26, 2026-12-04).
+// Así un rango con decimales como "35.0-45.0" (pCO2) o "22.0-29.0" (HCO3) ya no parece una fecha.
+var DATE_DMY = /\b(0?[1-9]|[12]\d|3[01])([\/.-])(0?[1-9]|1[0-2])\2(\d{4}|\d{2})\b/;
+var DATE_YMD = /\b(19|20)\d{2}([\/.-])(0?[1-9]|1[0-2])\2(0?[1-9]|[12]\d|3[01])\b/;
+var PRIVACY = [
+  [/\b\d{8}[A-Za-z]\b|\b[XYZxyz]\d{7}[A-Za-z]\b/, 'un DNI/NIE'],
+  [/\d{6,}/, 'un número largo (NHC, nº de petición, teléfono)'],
+  [DATE_DMY, 'una fecha'],
+  [DATE_YMD, 'una fecha'],
+  [/\b(paciente|nombre|nhc|cip|dni|nie|f\.? ?nac|nacimiento|petici[oó]n)\s*[:=]/i, 'un campo de identificación'],
+  [/@/, 'un correo electrónico']
+];
+function privacyHit(txt) { for (var i = 0; i < PRIVACY.length; i++) if (PRIVACY[i][0].test(txt)) return PRIVACY[i][1]; return null; }
+
+if (typeof module !== 'undefined') module.exports = { parse: parse, fmtUnit: fmtUnit, render: render, privacyHit: privacyHit, TESTS: TESTS, GROUPS: GROUPS };

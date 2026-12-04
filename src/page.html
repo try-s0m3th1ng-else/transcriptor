@@ -250,16 +250,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
   setInterval(checkVersion, 20 * 60 * 1000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersion(); });
 
-  // Bloquea lo que parece un identificador de paciente antes de enviar nada.
-  var PHI = [
-    [/\b\d{8}[A-Za-z]\b|\b[XYZxyz]\d{7}[A-Za-z]\b/, 'un DNI/NIE'],
-    [/\d{6,}/, 'un número largo (NHC, nº de petición, teléfono)'],
-    [/\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/, 'una fecha'],
-    [/\b(paciente|nombre|nhc|cip|dni|nie|f\.? ?nac|nacimiento|petici[oó]n)\s*[:=]/i, 'un campo de identificación'],
-    [/@/, 'un correo electrónico']
-  ];
-  function phiCheck(txt) { for (var i = 0; i < PHI.length; i++) if (PHI[i][0].test(txt)) return PHI[i][1]; return null; }
-
+  // Bloquea lo que parece un identificador de paciente antes de enviar nada (privacyHit, en parser.js).
   var dlg = $('dlg'), rerr = $('r-err');
   $('report').addEventListener('click', function () {
     rerr.textContent = '';
@@ -279,7 +270,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
       hp: $('r-hp').value
     };
     if (!data.prueba) { rerr.textContent = 'Indica la prueba afectada.'; return; }
-    var hit = phiCheck([data.prueba, data.obtenido, data.esperado, data.comentario].join('\n'));
+    var hit = privacyHit([data.prueba, data.obtenido, data.esperado, data.comentario].join('\n'));
     if (hit) { rerr.textContent = 'Parece que has escrito ' + hit + '. Quítalo antes de enviar.'; return; }
     if (!REPORT_URL || REPORT_URL.indexOf('/*') === 0) { rerr.textContent = 'El envío de reportes no está configurado en esta copia.'; return; }
     var send = $('r-send'); send.disabled = true; send.textContent = 'Enviando…';

@@ -20,7 +20,8 @@ function doPost(e) {
     if (!f.prueba) return respuesta('falta prueba');
     // Segunda barrera: si parece un identificador de paciente, no se guarda el texto.
     ['prueba', 'obtenido', 'esperado', 'comentario'].forEach(function (k) {
-      if (/\d{6,}|\b\d{8}[A-Za-z]\b|\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/.test(f[k])) f[k] = '[borrado: parecía un dato de paciente]';
+      // Fechas: día y mes válidos con el mismo separador dos veces; un rango como 41.0-51.0 no es una fecha.
+      if (/\d{6,}|\b\d{8}[A-Za-z]\b|\b(0?[1-9]|[12]\d|3[01])([\/.-])(0?[1-9]|1[0-2])\2(\d{4}|\d{2})\b|\b(19|20)\d{2}([\/.-])(0?[1-9]|1[0-2])\6(0?[1-9]|[12]\d|3[01])\b/.test(f[k])) f[k] = '[borrado: parecía un dato de paciente]';
     });
     var hoja = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
     if (hoja.getLastRow() === 0) hoja.appendRow(CABECERA);

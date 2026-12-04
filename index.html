@@ -996,7 +996,22 @@ function render(parsed, opts) {
   return out.join('\n\n');
 }
 
-if (typeof module !== 'undefined') module.exports = { parse: parse, fmtUnit: fmtUnit, render: render, TESTS: TESTS, GROUPS: GROUPS };
+// Filtro de privacidad del formulario de reporte: si el texto parece un identificador de paciente, no se envía.
+// Fechas: día 1-31 y mes 1-12 con el MISMO separador dos veces (04/12/2026, 4-12-26, 2026-12-04).
+// Así un rango con decimales como "35.0-45.0" (pCO2) o "22.0-29.0" (HCO3) ya no parece una fecha.
+var DATE_DMY = /\b(0?[1-9]|[12]\d|3[01])([\/.-])(0?[1-9]|1[0-2])\2(\d{4}|\d{2})\b/;
+var DATE_YMD = /\b(19|20)\d{2}([\/.-])(0?[1-9]|1[0-2])\2(0?[1-9]|[12]\d|3[01])\b/;
+var PRIVACY = [
+  [/\b\d{8}[A-Za-z]\b|\b[XYZxyz]\d{7}[A-Za-z]\b/, 'un DNI/NIE'],
+  [/\d{6,}/, 'un número largo (NHC, nº de petición, teléfono)'],
+  [DATE_DMY, 'una fecha'],
+  [DATE_YMD, 'una fecha'],
+  [/\b(paciente|nombre|nhc|cip|dni|nie|f\.? ?nac|nacimiento|petici[oó]n)\s*[:=]/i, 'un campo de identificación'],
+  [/@/, 'un correo electrónico']
+];
+function privacyHit(txt) { for (var i = 0; i < PRIVACY.length; i++) if (PRIVACY[i][0].test(txt)) return PRIVACY[i][1]; return null; }
+
+if (typeof module !== 'undefined') module.exports = { parse: parse, fmtUnit: fmtUnit, render: render, privacyHit: privacyHit, TESTS: TESTS, GROUPS: GROUPS };
 
 </script>
 <script>
@@ -1073,7 +1088,7 @@ if (typeof module !== 'undefined') module.exports = { parse: parse, fmtUnit: fmt
 
 
   // ---------- Versión, aviso de actualización y reporte de errores ----------
-  var APP_VERSION = '2.0.4';
+  var APP_VERSION = '2.0.5';
   // URL del Web App de Google Apps Script que guarda los reportes en la hoja. Vacía = sin envío.
   var REPORT_URL = 'https://script.google.com/macros/s/AKfycbyedAQaEJ_LbqoO3tP3SDKoqZ9HChu9Pq4gN1Vzrx4GDTcMiG1D40Pg-4F-YoE7COi7iw/exec';
   $('ver').textContent = 'v' + APP_VERSION;
@@ -1094,16 +1109,7 @@ if (typeof module !== 'undefined') module.exports = { parse: parse, fmtUnit: fmt
   setInterval(checkVersion, 20 * 60 * 1000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersion(); });
 
-  // Bloquea lo que parece un identificador de paciente antes de enviar nada.
-  var PHI = [
-    [/\b\d{8}[A-Za-z]\b|\b[XYZxyz]\d{7}[A-Za-z]\b/, 'un DNI/NIE'],
-    [/\d{6,}/, 'un número largo (NHC, nº de petición, teléfono)'],
-    [/\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/, 'una fecha'],
-    [/\b(paciente|nombre|nhc|cip|dni|nie|f\.? ?nac|nacimiento|petici[oó]n)\s*[:=]/i, 'un campo de identificación'],
-    [/@/, 'un correo electrónico']
-  ];
-  function phiCheck(txt) { for (var i = 0; i < PHI.length; i++) if (PHI[i][0].test(txt)) return PHI[i][1]; return null; }
-
+  // Bloquea lo que parece un identificador de paciente antes de enviar nada (privacyHit, en parser.js).
   var dlg = $('dlg'), rerr = $('r-err');
   $('report').addEventListener('click', function () {
     rerr.textContent = '';
@@ -1123,7 +1129,7 @@ if (typeof module !== 'undefined') module.exports = { parse: parse, fmtUnit: fmt
       hp: $('r-hp').value
     };
     if (!data.prueba) { rerr.textContent = 'Indica la prueba afectada.'; return; }
-    var hit = phiCheck([data.prueba, data.obtenido, data.esperado, data.comentario].join('\n'));
+    var hit = privacyHit([data.prueba, data.obtenido, data.esperado, data.comentario].join('\n'));
     if (hit) { rerr.textContent = 'Parece que has escrito ' + hit + '. Quítalo antes de enviar.'; return; }
     if (!REPORT_URL || REPORT_URL.indexOf('/*') === 0) { rerr.textContent = 'El envío de reportes no está configurado en esta copia.'; return; }
     var send = $('r-send'); send.disabled = true; send.textContent = 'Enviando…';
